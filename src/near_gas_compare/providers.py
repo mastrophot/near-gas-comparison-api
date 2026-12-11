@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 from typing import Any, Dict
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
 from .config import settings
+
+
+def _redact_url(raw_url: str) -> str:
+    try:
+        parts = urlsplit(raw_url)
+        host = parts.hostname or "rpc"
+        return urlunsplit((parts.scheme, host, "", "", ""))
+    except Exception:
+        return "rpc"
 
 
 class ProviderError(RuntimeError):
@@ -31,11 +41,11 @@ class DataProvider:
             try:
                 data = await self._post_json(url, payload)
                 if "error" in data:
-                    errors.append(f"{url}: {data['error']}")
+                    errors.append(f"{_redact_url(url)}: rpc_error")
                     continue
                 return data
             except (httpx.HTTPError, ValueError) as exc:
-                errors.append(f"{url}: {exc}")
+                errors.append(f"{_redact_url(url)}: {type(exc).__name__}")
         raise ProviderError("RPC fallback exhausted: " + " | ".join(errors))
 
     async def _get_json(self, url: str) -> dict[str, Any]:
